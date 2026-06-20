@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diabetes Risk Predictor — Predigle · EsperHealth</title>
+  <meta name="description" content="AI-powered diabetes risk prediction using XGBoost with SHAP explainability. Predigle · EsperHealth Patient Risk Intelligence." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #1a1a2e;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    /* ── Outer app shell ── */
+    .app {
+      width: 100%;
+      max-width: 680px;
+      background: #252535;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.55);
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1b5c3e 0%, #247a50 60%, #1b5c3e 100%);
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .header-checkbox {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.5);
+      border-radius: 3px;
+      flex-shrink: 0;
+      background: transparent;
+    }
+    .header-text h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.2;
+    }
+    .header-text .sub {
+      font-size: 0.72rem;
+      color: rgba(255,255,255,0.65);
+      margin-top: 2px;
+    }
+
+    /* ── Body padding ── */
+    .body {
+      padding: 22px 22px 0;
+    }
+
+    /* ── Form grid ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 18px;
+      margin-bottom: 16px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      color: #a0a0b8;
+      margin-bottom: 6px;
+      font-weight: 400;
+    }
+    .field input {
+      width: 100%;
+      background: #1e1e2e;
+      border: 1px solid #3a3a50;
+      border-radius: 8px;
+      color: #e0e0f0;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 400;
+      padding: 11px 14px;
+      outline: none;
+      transition: border-color 0.18s;
+      -moz-appearance: textfield;
+    }
+    .field input::-webkit-inner-spin-button { opacity: 0; }
+    .field input:focus { border-color: #3daa6e; }
+
+    /* ── Predict button ── */
+    .btn-predict {
+      width: 100%;
+      padding: 14px;
+      background: #1e8a55;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background 0.18s;
+      margin-bottom: 22px;
+    }
+    .btn-predict:hover { background: #24a363; }
+    .btn-predict:active { background: #177044; }
+    .btn-predict:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-icon {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.55);
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .btn-predict.loading .btn-icon {
+      border-color: transparent;
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Result section ── */
+    #result-section { display: none; padding-bottom: 22px; }
+
+    /* Result card */
+    .result-card {
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: relative;
+    }
+    .result-card.high {
+      background: rgba(255, 235, 235, 0.92);
+    }
+    .result-card.low {
+      background: rgba(225, 255, 235, 0.85);
+    }
+
+    .result-left .result-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+    .result-card.high .result-left .result-label { color: #c0392b; }
+    .result-card.low  .result-left .result-label { color: #1e7a45; }
+
+    .result-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .result-card.high .result-title { color: #c0392b; }
+    .result-card.low  .result-title { color: #1a6e3d; }
+
+    .result-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .result-right .conf-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+    .result-card.high .result-right .conf-label { color: #c0392b; }
+    .result-card.low  .result-right .conf-label { color: #1e7a45; }
+
+    .conf-pct {
+      font-size: 1.55rem;
+      font-weight: 700;
+    }
+    .result-card.high .conf-pct { color: #c0392b; }
+    .result-card.low  .conf-pct { color: #1a6e3d; }
+
+    /* Progress bar inside result card */
+    .result-bar-wrap {
+      width: 100%;
+      background: rgba(0,0,0,0.08);
+      border-radius: 100px;
+      height: 7px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .result-bar-fill {
+      height: 100%;
+      border-radius: 100px;
+      transition: width 0.8s cubic-bezier(.4,0,.2,1);
+    }
+    .high .result-bar-fill { background: #c0392b; }
+    .low  .result-bar-fill { background: #1e8a55; }
+
+    /* ── Info row ── */
+    .info-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .info-box {
+      background: #1e1e2e;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .info-box .ib-label {
+      font-size: 0.7rem;
+      color: #7070a0;
+      margin-bottom: 5px;
+    }
+    .info-box .ib-value {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #e0e0f0;
+    }
+
+    /* ── SHAP section ── */
+    .shap-section {
+      background: #1e1e2e;
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+    .shap-title {
+      font-size: 0.72rem;
+      color: #8080a0;
+      margin-bottom: 14px;
+      font-weight: 400;
+    }
+    .shap-row {
+      display: grid;
+      grid-template-columns: 130px 1fr 52px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .shap-row:last-child { margin-bottom: 0; }
+    .shap-feat {
+      font-size: 0.8rem;
+      color: #c0c0d8;
+      font-weight: 500;
+    }
+    .shap-bar-track {
+      background: #2a2a3e;
+      border-radius: 100px;
+      height: 11px;
+      overflow: hidden;
+    }
+    .shap-bar-fill {
+      height: 100%;
+      border-radius: 100px;
+      transition: width 0.65s cubic-bezier(.4,0,.2,1);
+    }
+    .shap-bar-fill.pos { background: #c0392b; }
+    .shap-bar-fill.neg { background: #1e8a55; }
+    .shap-val {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .shap-val.pos { color: #e05050; }
+    .shap-val.neg { color: #3daa6e; }
+
+    /* ── Footer ── */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+      padding: 12px 22px 16px;
+      font-size: 0.7rem;
+      color: #60607a;
+    }
+    .footer-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .footer-cb {
+      width: 11px; height: 11px;
+      border: 1px solid #50507a;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* ── Error ── */
+    .error-msg {
+      background: rgba(192,57,43,0.15);
+      border: 1px solid rgba(192,57,43,0.35);
+      border-radius: 8px;
+      padding: 11px 15px;
+      color: #e05050;
+      font-size: 0.82rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    @media (max-width: 520px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .info-row  { grid-template-columns: 1fr; }
+      .shap-row  { grid-template-columns: 100px 1fr 46px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-checkbox"></div>
+    <div class="header-text">
+      <h1>Diabetes Risk Predictor</h1>
+      <div class="sub">Predigle · EsperHealth · Patient Risk Intelligence</div>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div class="body">
+
+    <!-- Error -->
+    <div class="error-msg" id="error-msg"></div>
+
+    <!-- Form -->
+    <form id="predict-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-glucose">Glucose (mg/dL)</label>
+          <input id="f-glucose" type="number" step="any" placeholder="148" />
+        </div>
+        <div class="field">
+          <label for="f-bmi">BMI</label>
+          <input id="f-bmi" type="number" step="any" placeholder="33.6" />
+        </div>
+        <div class="field">
+          <label for="f-bp">Blood Pressure (mm Hg)</label>
+          <input id="f-bp" type="number" step="any" placeholder="72" />
+        </div>
+        <div class="field">
+          <label for="f-age">Age</label>
+          <input id="f-age" type="number" placeholder="35" />
+        </div>
+        <div class="field">
+          <label for="f-insulin">Insulin (μU/mL)</label>
+          <input id="f-insulin" type="number" step="any" placeholder="0" />
+        </div>
+        <div class="field">
+          <label for="f-skin">Skin Thickness (mm)</label>
+          <input id="f-skin" type="number" step="any" placeholder="35" />
+        </div>
+        <div class="field">
+          <label for="f-preg">Pregnancies</label>
+          <input id="f-preg" type="number" placeholder="2" />
+        </div>
+        <div class="field">
+          <label for="f-dpf">Diabetes Pedigree</label>
+          <input id="f-dpf" type="number" step="any" placeholder="0.627" />
+        </div>
+      </div>
+
+      <button class="btn-predict" type="submit" id="predict-btn">
+        <div class="btn-icon"></div>
+        Predict Risk
+      </button>
+    </form>
+
+    <!-- Result -->
+    <div id="result-section">
+
+      <!-- Prediction card -->
+      <div class="result-card" id="result-card">
+        <div class="result-left">
+          <div class="result-label" id="r-label">Prediction Result</div>
+          <div class="result-title" id="r-title">—</div>
+          <div class="result-bar-wrap">
+            <div class="result-bar-fill" id="r-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="result-right">
+          <div class="conf-label" id="conf-label">Confidence</div>
+          <div class="conf-pct" id="conf-pct">—</div>
+        </div>
+      </div>
+
+      <!-- Info boxes -->
+      <div class="info-row">
+        <div class="info-box">
+          <div class="ib-label">Risk Segment</div>
+          <div class="ib-value" id="ib-segment">—</div>
+        </div>
+        <div class="info-box">
+          <div class="ib-label">Model Used</div>
+          <div class="ib-value">XGBoost</div>
+        </div>
+      </div>
+
+      <!-- SHAP -->
+      <div class="shap-section">
+        <div class="shap-title">SHAP — top factors driving this prediction</div>
+        <div id="shap-rows"></div>
+      </div>
+
+    </div><!-- /result-section -->
+
+  </div><!-- /body -->
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="footer-item"><div class="footer-cb"></div> MLflow run #47</div>
+    <div class="footer-item"><div class="footer-cb"></div> Docker · FastAPI</div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+  const API_BASE_URL = '';
+
+  const form    = document.getElementById('predict-form');
+  const btn     = document.getElementById('predict-btn');
+  const errMsg  = document.getElementById('error-msg');
+  const resSec  = document.getElementById('result-section');
+  const resCard = document.getElementById('result-card');
+  const rTitle  = document.getElementById('r-title');
+  const rBar    = document.getElementById('r-bar');
+  const confPct = document.getElementById('conf-pct');
+  const ibSeg   = document.getElementById('ib-segment');
+  const shapDiv = document.getElementById('shap-rows');
+
+  const FEAT_LABELS = {
+    Glucose:'Glucose', BMI:'BMI', Age:'Age', Insulin:'Insulin',
+    BloodPressure:'Blood Pressure', SkinThickness:'Skin Thickness',
+    Pregnancies:'Pregnancies', DiabetesPedigreeFunction:'Diabetes Pedigree',
+    Insulin_BMI:'Insulin × BMI', BMI_Category_Obese:'BMI: Obese',
+    BMI_Category_Overweight:'BMI: Overweight', BMI_Category_Underweight:'BMI: Underweight',
+    Glucose_Category_Normal:'Glucose: Normal', Glucose_Category_Prediabetic:'Glucose: Prediabetic',
+    Age_Group_Senior:'Age: Senior', Age_Group_Young:'Age: Young',
+  };
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    errMsg.style.display = 'none';
+    btn.disabled = true;
+    btn.classList.add('loading');
+
+    const payload = {
+      Pregnancies: parseInt(document.getElementById('f-preg').value) || 0,
+      Glucose: parseFloat(document.getElementById('f-glucose').value) || 0,
+      BloodPressure: parseFloat(document.getElementById('f-bp').value) || 0,
+      SkinThickness: parseFloat(document.getElementById('f-skin').value) || 0,
+      Insulin: parseFloat(document.getElementById('f-insulin').value) || 0,
+      BMI: parseFloat(document.getElementById('f-bmi').value) || 0,
+      DiabetesPedigreeFunction: parseFloat(document.getElementById('f-dpf').value) || 0,
+      Age: parseInt(document.getElementById('f-age').value) || 0,
+    };
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      render(await res.json());
+    } catch (err) {
+      errMsg.textContent = '⚠ ' + err.message;
+      errMsg.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('loading');
+    }
+  });
+
+  function render(data) {
+    const isHigh = data.prediction === 'Diabetic';
+    const pct = Math.round(data.confidence * 100);
+
+    resCard.className = 'result-card ' + (isHigh ? 'high' : 'low');
+    rTitle.textContent = isHigh ? 'High Risk — Diabetic' : 'Low Risk — Not Diabetic';
+    confPct.textContent = pct + '%';
+
+    rBar.style.width = '0%';
+    setTimeout(() => { rBar.style.width = pct + '%'; }, 40);
+
+    ibSeg.textContent = data.risk_segment;
+
+    // SHAP bars
+    const maxAbs = Math.max(...data.top_factors.map(f => Math.abs(f.impact)), 0.01);
+    shapDiv.innerHTML = data.top_factors.map(f => {
+      const w = Math.round((Math.abs(f.impact) / maxAbs) * 100);
+      const pos = f.impact >= 0;
+      const sign = pos ? '+' : '';
+      const label = FEAT_LABELS[f.feature] || f.feature;
+      return `<div class="shap-row">
+        <div class="shap-feat">${label}</div>
+        <div class="shap-bar-track">
+          <div class="shap-bar-fill ${pos ? 'pos' : 'neg'}" style="width:0%" data-w="${w}%"></div>
+        </div>
+        <div class="shap-val ${pos ? 'pos' : 'neg'}">${sign}${f.impact.toFixed(2)}</div>
+      </div>`;
+    }).join('');
+
+    setTimeout(() => {
+      document.querySelectorAll('.shap-bar-fill').forEach(b => {
+        b.style.width = b.dataset.w;
+      });
+    }, 60);
+
+    resSec.style.display = 'block';
+    resSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>

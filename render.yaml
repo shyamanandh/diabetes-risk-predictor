@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: diabetes-risk-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.10.0"
