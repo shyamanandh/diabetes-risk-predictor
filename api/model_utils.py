@@ -1,3 +1,4 @@
+import builtins
 import os
 import warnings
 import joblib
@@ -9,15 +10,30 @@ import xgboost as xgb
 warnings.filterwarnings("ignore")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODELS_DIR = os.path.join(BASE_DIR, "..", "models")
+MODELS_DIR = os.path.join(BASE_DIR, "..", "models") if os.path.exists(os.path.join(BASE_DIR, "..", "models")) else BASE_DIR
 
 xgb_model = joblib.load(os.path.join(MODELS_DIR, "xgb_model.pkl"))
 scaler = joblib.load(os.path.join(MODELS_DIR, "scaler.pkl"))
 kmeans_model = joblib.load(os.path.join(MODELS_DIR, "kmeans_model.pkl"))
 cluster_risk_map = joblib.load(os.path.join(MODELS_DIR, "cluster_risk_map.pkl"))
 
-# Build SHAP explainer from the booster (SHAP patch handles base_score bracket notation)
-explainer = shap.TreeExplainer(xgb_model.get_booster())
+# XGBoost 3.x serialises base_score as '[5E-1]' (bracket notation). SHAP calls
+# float() on that string directly, which raises ValueError. The JSON round-trip
+# fix doesn't help because XGBoost always re-serialises back to bracket notation
+# via save_raw("json") before SHAP reads it. Instead we temporarily replace
+# builtins.float with a bracket-safe wrapper just for TreeExplainer creation.
+_real_float = builtins.float
+
+def _safe_float(x=0):
+    if isinstance(x, str):
+        return _real_float(x.strip("[]"))
+    return _real_float(x)
+
+builtins.float = _safe_float
+try:
+    explainer = shap.TreeExplainer(xgb_model.get_booster())
+finally:
+    builtins.float = _real_float
 
 FEATURE_COLS = [
     'Pregnancies', 'Glucose', 'BloodPressure', 'SkinThickness', 'Insulin',

@@ -2,20 +2,11 @@ FROM python:3.10-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && \
-    python -c "\
-import re, shap.explainers._tree as t; p = t.__file__; \
-content = open(p).read(); \
-content = content.replace(\
-    'float(learner_model_param[\"base_score\"])', \
-    'float(str(learner_model_param[\"base_score\"]).strip(\"[]\"))'\
-); \
-open(p, 'w').write(content); \
-print('SHAP patch applied')"
+COPY api/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py schemas.py model_utils.py ./
-COPY xgb_model.pkl scaler.pkl kmeans_model.pkl cluster_risk_map.pkl ./
+COPY api/main.py api/schemas.py api/model_utils.py ./
+COPY models/*.pkl ./
 
 EXPOSE 8000
 

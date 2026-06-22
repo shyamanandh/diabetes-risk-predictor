@@ -1,9 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 from schemas import PatientInput
 from model_utils import predict_patient
-import os
 
 app = FastAPI(title="Diabetes Risk Predictor API")
 
@@ -14,11 +12,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
 @app.get("/")
-def serve_frontend():
-    return FileResponse(os.path.join(BASE_DIR, "..", "frontend", "index.html"))
+def root():
+    return {"status": "API running", "docs": "/docs"}
 
 @app.get("/health")
 def health():
