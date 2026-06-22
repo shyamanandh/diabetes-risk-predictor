@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diabetes Risk Predictor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #12121e;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* HEADER */
+    .header-card {
+      background: #1e1e30;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .header-bar {
+      background: linear-gradient(90deg, #1a7a4a, #25a060);
+      height: 6px;
+    }
+    .header-body {
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .header-icon {
+      width: 36px;
+      height: 36px;
+      border: 2px solid #1a7a4a;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .header-icon svg { width: 18px; height: 18px; fill: #1a7a4a; }
+    .header-title { font-size: 1.2rem; font-weight: 700; color: #fff; }
+    .header-sub { font-size: 0.78rem; color: #8888aa; margin-top: 2px; }
+
+    /* FORM CARD */
+    .form-card {
+      background: #1e1e30;
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: #8888aa;
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .field input {
+      width: 100%;
+      background: #12121e;
+      border: 1px solid #2a2a42;
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #e0e0e0;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: #1a7a4a; }
+    .field input::placeholder { color: #444466; }
+
+    .btn-predict {
+      width: 100%;
+      background: linear-gradient(90deg, #1a7a4a, #25a060);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 15px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s;
+    }
+    .btn-predict:hover { opacity: 0.9; }
+    .btn-predict:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-predict .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    .btn-predict.loading .spinner { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* RESULT CARD */
+    .result-card {
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: none;
+    }
+    .result-card.diabetic  { background: #2d1a1a; border: 1px solid #5a2020; }
+    .result-card.healthy   { background: #1a2d1e; border: 1px solid #205a2a; }
+
+    .result-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+    .result-label { font-size: 0.78rem; color: #aa7777; font-weight: 500; }
+    .result-card.healthy .result-label { color: #77aa88; }
+    .confidence-label { font-size: 0.78rem; color: #aa7777; font-weight: 500; }
+    .result-card.healthy .confidence-label { color: #77aa88; }
+
+    .result-prediction {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+    .result-card.diabetic .result-prediction { color: #e05555; }
+    .result-card.healthy  .result-prediction { color: #55c47a; }
+
+    .confidence-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .confidence-bar-track {
+      flex: 1;
+      height: 8px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .confidence-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+    .result-card.diabetic .confidence-bar-fill { background: #e05555; }
+    .result-card.healthy  .confidence-bar-fill { background: #55c47a; }
+    .confidence-pct {
+      font-size: 1.1rem;
+      font-weight: 700;
+      min-width: 42px;
+      text-align: right;
+    }
+    .result-card.diabetic .confidence-pct { color: #e05555; }
+    .result-card.healthy  .confidence-pct { color: #55c47a; }
+
+    /* INFO BOX */
+    .info-row {
+      display: flex;
+      gap: 12px;
+    }
+    .info-box {
+      background: #1e1e30;
+      border-radius: 12px;
+      padding: 14px 18px;
+      flex: 1;
+    }
+    .info-box .ib-label { font-size: 0.72rem; color: #8888aa; margin-bottom: 4px; }
+    .info-box .ib-value { font-size: 1rem; font-weight: 600; color: #e0e0e0; }
+
+    /* SHAP */
+    .shap-card {
+      background: #1e1e30;
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: none;
+    }
+    .shap-title {
+      font-size: 0.8rem;
+      color: #8888aa;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+    .shap-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .shap-feature {
+      width: 150px;
+      font-size: 0.85rem;
+      color: #c0c0d8;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .shap-bar-track {
+      flex: 1;
+      height: 10px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .shap-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+    .shap-impact {
+      font-size: 0.82rem;
+      font-weight: 600;
+      min-width: 46px;
+      text-align: right;
+    }
+
+    /* ERROR */
+    .error-box {
+      background: #2d1a1a;
+      border: 1px solid #5a2020;
+      border-radius: 12px;
+      padding: 14px 18px;
+      color: #e05555;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    /* FOOTER */
+    .footer {
+      text-align: right;
+      font-size: 0.72rem;
+      color: #44445a;
+      padding: 4px 0 8px;
+    }
+
+    @media (max-width: 500px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .shap-feature { width: 110px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header-card">
+    <div class="header-bar"></div>
+    <div class="header-body">
+      <div class="header-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-2h2zm0-4h-2V7h2z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="header-title">Diabetes Risk Predictor</div>
+        <div class="header-sub">Patient Risk Intelligence</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORM -->
+  <div class="form-card">
+    <div class="form-grid">
+      <div class="field">
+        <label>Glucose (mg/dL)</label>
+        <input type="number" id="Glucose" step="any" />
+      </div>
+      <div class="field">
+        <label>BMI</label>
+        <input type="number" id="BMI" step="any" />
+      </div>
+      <div class="field">
+        <label>Blood Pressure (mm Hg)</label>
+        <input type="number" id="BloodPressure" step="any" />
+      </div>
+      <div class="field">
+        <label>Age</label>
+        <input type="number" id="Age" step="1" />
+      </div>
+      <div class="field">
+        <label>Insulin (μU/mL)</label>
+        <input type="number" id="Insulin" step="any" />
+      </div>
+      <div class="field">
+        <label>Skin Thickness (mm)</label>
+        <input type="number" id="SkinThickness" step="any" />
+      </div>
+      <div class="field">
+        <label>Pregnancies</label>
+        <input type="number" id="Pregnancies" step="1" />
+      </div>
+      <div class="field">
+        <label>Diabetes Pedigree</label>
+        <input type="number" id="DiabetesPedigreeFunction" step="any" />
+      </div>
+    </div>
+
+    <button class="btn-predict" id="predictBtn" onclick="predict()">
+      <div class="spinner"></div>
+      <span id="btnText">Predict Risk</span>
+    </button>
+  </div>
+
+  <!-- ERROR -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- RESULT CARD -->
+  <div class="result-card" id="resultCard">
+    <div class="result-top">
+      <span class="result-label">Prediction Result</span>
+      <span class="confidence-label">Confidence</span>
+    </div>
+    <div class="result-prediction" id="resultText"></div>
+    <div class="confidence-row">
+      <div class="confidence-bar-track">
+        <div class="confidence-bar-fill" id="confBar" style="width:0%"></div>
+      </div>
+      <div class="confidence-pct" id="confPct"></div>
+    </div>
+  </div>
+
+  <!-- INFO BOX -->
+  <div class="info-row" id="infoRow" style="display:none">
+    <div class="info-box">
+      <div class="ib-label">Risk Segment</div>
+      <div class="ib-value" id="riskSegment">—</div>
+    </div>
+  </div>
+
+  <!-- SHAP -->
+  <div class="shap-card" id="shapCard">
+    <div class="shap-title">SHAP — top factors driving this prediction</div>
+    <div id="shapBars"></div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">Docker · FastAPI</div>
+
+</div>
+
+<script>
+  const API_BASE_URL = 'https://diabetes-risk-api-65ta.onrender.com';
+
+  const FIELD_LABELS = {
+    Glucose: 'Glucose',
+    BMI: 'BMI',
+    BloodPressure: 'Blood Pressure',
+    Age: 'Age',
+    Insulin: 'Insulin',
+    SkinThickness: 'Skin Thickness',
+    Pregnancies: 'Pregnancies',
+    DiabetesPedigreeFunction: 'Diabetes Pedigree',
+    Insulin_BMI: 'Insulin × BMI',
+    BMI_Category_Obese: 'BMI: Obese',
+    BMI_Category_Overweight: 'BMI: Overweight',
+    BMI_Category_Underweight: 'BMI: Underweight',
+    Glucose_Category_Normal: 'Glucose: Normal',
+    Glucose_Category_Prediabetic: 'Glucose: Prediabetic',
+    Age_Group_Senior: 'Age: Senior',
+    Age_Group_Young: 'Age: Young',
+  };
+
+  async function predict() {
+    const btn = document.getElementById('predictBtn');
+    const btnText = document.getElementById('btnText');
+    const errorBox = document.getElementById('errorBox');
+
+    const fields = ['Glucose','BMI','BloodPressure','Age','Insulin','SkinThickness','Pregnancies','DiabetesPedigreeFunction'];
+    const intFields = new Set(['Pregnancies','Age']);
+
+    const payload = {};
+    for (const f of fields) {
+      const raw = document.getElementById(f).value.trim();
+      if (raw === '') { showError(`Please fill in ${FIELD_LABELS[f]}.`); return; }
+      payload[f] = intFields.has(f) ? parseInt(raw, 10) : parseFloat(raw);
+      if (isNaN(payload[f])) { showError(`Invalid value for ${FIELD_LABELS[f]}.`); return; }
+    }
+
+    // loading state
+    btn.disabled = true;
+    btn.classList.add('loading');
+    btnText.textContent = 'Predicting...';
+    errorBox.style.display = 'none';
+    hideResults();
+
+    try {
+      const res = await fetch(API_BASE_URL + '/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Server error ${res.status}`);
+      }
+
+      const data = await res.json();
+      renderResult(data);
+    } catch (e) {
+      showError(e.message || 'Failed to reach the API. Check your connection.');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      btnText.textContent = 'Predict Risk';
+    }
+  }
+
+  function renderResult(data) {
+    const isDiabetic = data.prediction === 'Diabetic';
+    const confidence = Math.round(data.confidence * 100);
+
+    // result card
+    const card = document.getElementById('resultCard');
+    card.className = 'result-card ' + (isDiabetic ? 'diabetic' : 'healthy');
+    card.style.display = 'block';
+    document.getElementById('resultText').textContent = isDiabetic ? 'High Risk — Diabetic' : 'Low Risk — Not Diabetic';
+    document.getElementById('confPct').textContent = confidence + '%';
+    setTimeout(() => {
+      document.getElementById('confBar').style.width = confidence + '%';
+    }, 50);
+
+    // info box
+    document.getElementById('riskSegment').textContent = data.risk_segment || '—';
+    document.getElementById('infoRow').style.display = 'flex';
+
+    // SHAP bars
+    const shapCard = document.getElementById('shapCard');
+    const shapBars = document.getElementById('shapBars');
+    shapBars.innerHTML = '';
+
+    const maxAbs = Math.max(...data.top_factors.map(f => Math.abs(f.impact)));
+
+    data.top_factors.forEach(f => {
+      const pct = maxAbs > 0 ? (Math.abs(f.impact) / maxAbs) * 100 : 0;
+      const positive = f.impact >= 0;
+      const color = positive ? '#e05555' : '#55c47a';
+      const sign = positive ? '+' : '';
+      const label = FIELD_LABELS[f.feature] || f.feature;
+
+      const row = document.createElement('div');
+      row.className = 'shap-row';
+      row.innerHTML = `
+        <div class="shap-feature">${label}</div>
+        <div class="shap-bar-track">
+          <div class="shap-bar-fill" style="width:0%;background:${color}" data-pct="${pct}"></div>
+        </div>
+        <div class="shap-impact" style="color:${color}">${sign}${f.impact.toFixed(2)}</div>
+      `;
+      shapBars.appendChild(row);
+    });
+
+    shapCard.style.display = 'block';
+    setTimeout(() => {
+      shapBars.querySelectorAll('.shap-bar-fill').forEach(bar => {
+        bar.style.width = bar.dataset.pct + '%';
+      });
+    }, 50);
+  }
+
+  function hideResults() {
+    document.getElementById('resultCard').style.display = 'none';
+    document.getElementById('infoRow').style.display = 'none';
+    document.getElementById('shapCard').style.display = 'none';
+    document.getElementById('confBar').style.width = '0%';
+  }
+
+  function showError(msg) {
+    const box = document.getElementById('errorBox');
+    box.textContent = msg;
+    box.style.display = 'block';
+  }
+</script>
+</body>
+</html>
