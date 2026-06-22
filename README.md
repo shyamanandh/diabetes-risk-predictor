@@ -33,8 +33,9 @@ Input: 8 patient features (Glucose, BMI, BloodPressure, Age, Insulin, SkinThickn
 Output: prediction, confidence, risk_segment, top_factors (SHAP)
 
 ## Live Demo
-Backend: [coming soon]
-Frontend: [coming soon]
+Frontend: https://diabetes-risk-frontend-oqbw.onrender.com
+Backend API: https://diabetes-risk-api-65ta.onrender.com
+API Docs (Swagger): https://diabetes-risk-api-65ta.onrender.com/docs
 
 ## Folder Structure
 medico/
